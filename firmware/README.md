@@ -17,7 +17,10 @@
 - `.local/board/build-cn/rig-hover.bin` 含本机独立生成的预览密钥。构建产物和 `.local/run/preview.key` 都要保密。
 - `.local/board/build-cn/board_assets.bin` 保持原唤醒词。构建器不会自动刷入任何文件。不要执行上游构建结束时打印的整机 flash 示例。
 - `.local/wake/lime-assets.bin` 是独立的 **“你好青柠”离线实验包**。生成器使用中文 MultiNet 6、fst 和拼音 `ni hao qing ning`，替换资源目录里的语音模型及索引。它检查词表、固件符号、8 MiB 容量、表项与校验和。其余资源逐项比对。原唤醒模型不同时生效。参见 [Espressif 中文命令词说明](https://docs.espressif.com/projects/esp-sr/zh_CN/latest/speech_command_recognition/README.html)。
-- 模型在设备上能否加载、空闲状态误唤醒、嘈杂房间召回和唤醒后的语音衔接仍需实测。应用双分区**共用**资源区。切换应用不会还原唤醒资源。构建基线也不能代替实机资源备份。此处没有自动写入实验资源的命令。
+
+**实测范围**　已在一台国内版 3.8.9-lab1 实车上单独安装实验资源。重启后，现场使用者说“你好青柠”成功唤醒小车。Mac 随后建立了语音连接，并向小车发送了整首《铃儿响叮当》。尚未统计噪声下的漏唤醒和误唤醒率。
+
+**恢复限制**　两套应用共用资源区。只切回原程序不会恢复“小陆同学”。恢复旧词需要这台车经校验的原资源备份，构建目录里的文件不能替代它。仓库中的 [wake.py](wake.py) 只生成并校验资源包，不写入设备。
 
 ## 原厂车首次接入
 
