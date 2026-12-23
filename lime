@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# All data, environments and generated audio stay in this checkout.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+export PYTHONNOUSERSITE=1 PYTHONPATH="$PWD"
+export HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 TOKENIZERS_PARALLELISM=false
+python="$PWD/.local/env/bin/python"
+case "${1:-help}" in
+  setup)
+    command -v uv >/dev/null || { echo "Install uv first (brew install uv)." >&2; exit 1; }
+    profile="${2:-core}"
+    case "$profile" in
+      core) extras=() ;;
+      mac)
+        [[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "Full MLX mode needs Apple Silicon." >&2; exit 1; }
+        extras=(--extra mac) ;;
+      *) echo "Use ./lime setup [core|mac]" >&2; exit 2 ;;
+    esac
+    mkdir -p .local
+    UV_PROJECT_ENVIRONMENT="$PWD/.local/env" uv sync --python 3.12 --frozen --no-dev "${extras[@]}"
+    uv pip check --python "$python"
+    if [[ "$profile" == mac ]]; then
+      sub="$PWD/.local/chat/env"
+      UV_PROJECT_ENVIRONMENT="$sub" uv sync --project workers/vision --python 3.12 --frozen --no-dev
+      uv pip check --python "$sub/bin/python"
+    fi
+    "$python" -m hover_lime.score
+    "$python" -m hover_lime.cli doctor
+    ;;
+  help|-h|--help)
+    cat <<'HELP'
+./lime setup [core|mac]   Install Python 3.12 dependencies and render music
+./lime doctor             Check dependencies and report optional features
+./lime demo               Rehearse Jingle Bells without a device or model
+./lime test               Run offline regression tests
+./lime models [--agent]   Download and verify models for the Mac profile
+./lime verify [--agent]   Recheck model files without downloading
+./lime rehearsal          Run local speech → model → Opus, no hardware
+./lime init --ip IP [--mdns HOST.local]    Create local pairing (prompt for device ID)
+./lime serve              Start the local-only voice service
+./lime syfo --agent-name Syfo  Start with an optional same-host Agent (interactive)
+./lime controls ...       Inspect or authorize one live connection
+./lime viewer             Compile the optional Swift viewer (macOS)
+HELP
+    ;;
+  *)
+    [[ -x "$python" ]] || { echo "Run ./lime setup first." >&2; exit 1; }
+    op=$1
+    shift
+    case "$op" in
+      test) exec "$python" -m unittest discover -s tests "$@" ;;
+      models|verify) exec "$python" -m hover_lime.models "$op" "$@" ;;
+      controls) exec "$python" -m hover_lime.controls "$@" ;;
+      viewer) exec bash viewer/build.sh ;;
+      *) exec "$python" -m hover_lime.cli "$op" "$@" ;;
+    esac
+    ;;
+esac

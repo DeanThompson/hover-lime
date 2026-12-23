@@ -1,0 +1,70 @@
+aiohappyeyeballs==2.7.1 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+aiohttp==3.14.5 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+aiosignal==1.4.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+annotated-doc==0.0.7 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+annotated-types==0.8.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+anyio==4.16.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+attrs==26.1.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+certifi==2026.11.20 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+cffi==2.1.1 ; (platform_machine == 'x86_64' and platform_python_implementation != 'PyPy' and sys_platform == 'linux') or (platform_machine == 'arm64' and sys_platform == 'darwin')
+charset-normalizer==3.5.3 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+click==8.5.1 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+cryptography==51.0.1 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+esp-idf-nvs-partition-gen==0.4.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+esp-pylib==1.2.1 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+esptool==5.7.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+filelock==4.6.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+frozenlist==1.8.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+fsspec==2026.9.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+h11==0.16.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+hf-xet==1.8.2 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+httpcore2==2.18.1 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+httpx2==2.18.1 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+huggingface-hub==2.7.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+idna==3.22 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+intelhex==2.3.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+jinja2==3.1.6 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+kernels==0.19.1 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+markdown-it-py==4.3.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+markupsafe==3.0.4 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+mdurl==0.1.2 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+miniaudio==1.73 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+mlx==0.32.5 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+mlx-audio==0.6.10 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+mlx-metal==0.32.5 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+multidict==7.2.1 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+numpy==2.5.5 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+packaging==26.4 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+propcache==0.5.4 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+pycparser==3.12 ; (implementation_name != 'PyPy' and platform_machine == 'x86_64' and platform_python_implementation != 'PyPy' and sys_platform == 'linux') or (implementation_name != 'PyPy' and platform_machine == 'arm64' and sys_platform == 'darwin')
+pydantic==2.14.4 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+pydantic-core==2.50.5 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+pygments==2.21.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+pyserial==3.5 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+pyyaml==6.0.5 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+reedsolo==1.7.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+regex==2026.12.10 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+requests==2.34.2 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+rich==15.0.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+rich-click==1.9.9 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+safetensors==0.8.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+scipy==1.18.1 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+sentencepiece==0.2.3 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+shellingham==1.5.4 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+sherpa-onnx==2.0.4 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+sherpa-onnx-core==2.0.4 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+sounddevice==0.5.6 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+soundfile==0.14.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+soxr==1.2.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+tokenizers==0.23.3 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+tomlkit==0.15.3 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+tqdm==4.70.1 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+transformers==5.27.1 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+truststore==0.10.5 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+typer==0.29.3 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+typing-extensions==4.16.0 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+typing-inspection==0.4.5 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+urllib3==2.8.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'
+webrtcvad-wheels==2.0.14.post1 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+websockets==17.4 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')
+yarl==1.25.1 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux')

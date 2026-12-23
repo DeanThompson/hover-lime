@@ -1,0 +1,25 @@
+name: Local-only checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          brew install opus ffmpeg
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/python" -m pip install uv==0.13.5
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+      - run: ./lime setup
+      - run: ./scripts/check.sh
+      - run: ./lime viewer
+      - name: Verify generated pip exports
+        run: |
+          ./scripts/export.sh
+          git diff --exit-code -- requirements

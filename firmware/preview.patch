@@ -1,0 +1,362 @@
+--- a/main/CMakeLists.txt
++++ b/main/CMakeLists.txt
+@@ -31,6 +31,7 @@
+             "protocols/protocol.cc"
+             "protocols/mqtt_protocol.cc"
+             "protocols/websocket_protocol.cc"
++            "hover_video.cc"
+             "mcp_server.cc"
+             "system_info.cc"
+             "application.cc"
+--- a/main/boards/common/camera.h
++++ b/main/boards/common/camera.h
+@@ -2,10 +2,12 @@
+ #define CAMERA_H
+ 
+ #include <string>
++#include <cstdint>
+ 
+ class Camera {
+ public:
+     virtual void SetExplainUrl(const std::string& url, const std::string& token) = 0;
++    virtual bool LiveJpeg(uint8_t**, size_t*) { return false; }
+     virtual bool Capture() = 0;
+     virtual void ReleaseFrame() {}  // 归还帧缓冲，默认空实现
+     virtual bool SetHMirror(bool enabled) = 0;
+--- a/main/boards/common/esp32_camera.cc
++++ b/main/boards/common/esp32_camera.cc
+@@ -56,7 +56,22 @@
+     explain_token_ = token;
+ }
+ 
++// Single frame from the driver's latest-frame buffer, no LCD allocation.
++bool Esp32Camera::LiveJpeg(uint8_t** out, size_t* length) {
++    std::unique_lock<std::mutex> guard(frame_mutex_, std::try_to_lock);
++    if (!guard || !streaming_on_ || current_fb_) return false;
++    camera_fb_t* frame = esp_camera_fb_get();
++    if (!frame) return false;
++    std::unique_ptr<camera_fb_t, decltype(&esp_camera_fb_return)> release(frame, esp_camera_fb_return);
++    if (frame->format != PIXFORMAT_RGB565 || frame->width != 240 ||
++        frame->height != 240 || frame->len != 240 * 240 * 2) return false;
++    return image_to_jpeg(frame->buf, frame->len, 240, 240,
++        swap_bytes_enabled_ ? V4L2_PIX_FMT_RGB565X : V4L2_PIX_FMT_RGB565,
++        70, out, length);
++}
++
+ bool Esp32Camera::Capture() {
++    std::lock_guard<std::mutex> guard(frame_mutex_);
+     if (encoder_thread_.joinable()) {
+         encoder_thread_.join();
+     }
+@@ -336,6 +351,7 @@
+ }
+ 
+ void Esp32Camera::ReleaseFrame() {
++    std::lock_guard<std::mutex> guard(frame_mutex_);
+     if (current_fb_) {
+         esp_camera_fb_return(current_fb_);
+         current_fb_ = nullptr;
+--- a/main/boards/common/esp32_camera.h
++++ b/main/boards/common/esp32_camera.h
+@@ -4,6 +4,7 @@
+ #include <lvgl.h>
+ #include <thread>
+ #include <memory>
++#include <mutex>
+ #include <vector>
+ 
+ #include <freertos/FreeRTOS.h>
+@@ -22,6 +23,7 @@
+ class Esp32Camera : public Camera
+ {
+ private:
++    std::mutex frame_mutex_;
+     bool streaming_on_ = false;
+     bool swap_bytes_enabled_ = true;  // Swap pixel byte order for RGB565, enabled by default
+     std::string explain_url_;
+@@ -36,6 +38,7 @@
+     ~Esp32Camera();
+ 
+     virtual void SetExplainUrl(const std::string &url, const std::string &token) override;
++    bool LiveJpeg(uint8_t** out, size_t* length) override;
+     virtual bool Capture() override;
+     virtual void ReleaseFrame() override;
+     virtual bool SetHMirror(bool enabled) override;
+--- a/main/boards/hover/version.txt
++++ b/main/boards/hover/version.txt
+@@ -1 +1 @@
+-3.8.9
++3.8.9-lab1
+--- /dev/null
++++ b/main/hover_video.cc
+@@ -0,0 +1,160 @@
++// RIG Hover live view. This task never touches the motion controller or audio queue.
++#include "hover_video.h"
++#include "view_codec.h"
++#include "esp_random.h"
++#include "lwip/sockets.h"
++#include <array>
++#include "board.h"
++#include "settings.h"
++#include "system_info.h"
++#include "esp_timer.h"
++#include "esp_heap_caps.h"
++#include <freertos/FreeRTOS.h>
++#include <freertos/task.h>
++#include <atomic>
++#include <cstring>
++#include <memory>
++#include <mutex>
++#include <new>
++
++namespace hover_video {
++namespace {
++const uint8_t local_key[] = {
++#include "video_local.inc"
++};
++static_assert(sizeof(local_key) == 32);
++struct Session {
++    std::atomic<bool> stopped{false};
++    std::mutex pending;
++    bool credit = false;
++    std::array<uint8_t, 29> command{};
++    std::string ticket;
++};
++std::mutex lock;
++std::shared_ptr<Session> live;
++
++void Run(const std::shared_ptr<Session>& s) {
++    const auto started = esp_timer_get_time();
++    auto& board = Board::GetInstance();
++    auto* camera = board.GetCamera();
++    if (!camera || s->stopped) return;
++    // Resolve only the same paired service as the current voice session.
++    std::string url;
++    {
++        Settings ws("websocket", false);
++        url = ws.GetString("url");
++    }
++    // The local relay supplies a literal RFC1918 address. Reject any other target.
++    constexpr char suffix[] = ":18194/voice";
++    if (url.size() <= 5 + strlen(suffix) || url.compare(0,5,"ws://") ||
++        url.compare(url.size()-strlen(suffix),strlen(suffix),suffix)) return;
++    const auto host = url.substr(5, url.size()-5-strlen(suffix));
++    in_addr addr{};
++    if (inet_pton(AF_INET, host.c_str(), &addr) != 1) return;
++    const uint32_t ip = ntohl(addr.s_addr);
++    if ((ip >> 24) != 10 && (ip >> 20) != 0xac1 && (ip >> 16) != 0xc0a8) return;
++    url.replace(url.size() - 6, 6, "/hover-video");
++    auto socket = board.GetNetwork()->CreateWebSocket(2);
++    if (!socket) return;
++    socket->SetHeader("Authorization", ("Bearer " + s->ticket).c_str());
++    socket->SetHeader("Device-Id", SystemInfo::GetMacAddress().c_str());
++    socket->OnDisconnected([s]() { s->stopped = true; });
++    socket->OnData([s](const char* data, size_t len, bool binary) {
++        std::lock_guard<std::mutex> guard(s->pending);
++        if (!binary || len != s->command.size() || s->credit) {s->stopped = true; return;}
++        memcpy(s->command.data(), data, len);
++        s->credit = true;
++    });
++    if (s->stopped || !socket->Connect(url.c_str())) return;
++    uint8_t challenge[16];
++    esp_fill_random(challenge, sizeof(challenge));
++    Codec codec(local_key, s->ticket.data(), challenge);
++    if (s->stopped || !socket->Send(challenge, sizeof(challenge), true)) return;
++    uint32_t sequence = 0;
++    int64_t last = esp_timer_get_time();
++    int64_t due = last;
++    while (!s->stopped && socket->IsConnected()) {
++        const int64_t now = esp_timer_get_time();
++        // No frame acknowledgements, lost preview or maximum session reached.
++        if (now - last > 3000000 || now - started > 300000000) break;
++        bool available = false;
++        std::array<uint8_t, 29> command;
++        if (now >= due) {
++            std::lock_guard<std::mutex> guard(s->pending);
++            if (s->credit) {
++                command = s->command;
++                s->credit = false;
++                available = true;
++            }
++        }
++        if (!available) {
++            vTaskDelay(pdMS_TO_TICKS(10) + 1);
++            continue;
++        }
++        if (!codec.Accept(sequence++, command.data(), command.size()) || s->stopped) break;
++        if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < 24000 ||
++            heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) < 192*1024) break;
++        uint8_t* bytes = nullptr;
++        size_t length = 0;
++        const bool ok = camera->LiveJpeg(&bytes, &length);
++        std::unique_ptr<uint8_t, decltype(&free)> jpeg(bytes, free);
++        if (s->stopped || !socket->IsConnected() || esp_timer_get_time()-now > 1500000) break;
++        const uint8_t busy[] = {'b','u','s','y'};
++        const bool ready = ok && jpeg && length >= 4 && length <= 65507;
++        const size_t n = ready ? length : sizeof(busy);
++        uint8_t nonce[12];
++        esp_fill_random(nonce, sizeof(nonce));
++        std::unique_ptr<uint8_t, decltype(&free)> wire(
++            static_cast<uint8_t*>(heap_caps_malloc(n+28, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)), free);
++        if (!wire || !codec.Seal(nonce, ready ? jpeg.get() : busy, n, wire.get())) break;
++        jpeg.reset();
++        if (s->stopped || !socket->Send(wire.get(), n+28, true)) break;
++        last = esp_timer_get_time();
++        due = now + 100000;
++        vTaskDelay(1);
++    }
++}
++
++void Worker(void*) {
++    {
++        std::shared_ptr<Session> s;
++        {
++            std::lock_guard<std::mutex> guard(lock);
++            s = live;
++        }
++        if (s) {
++            try { Run(s); } catch (...) { /* Close on allocation or transport failure. */ }
++            std::lock_guard<std::mutex> guard(lock);
++            if (live == s) live.reset();
++        }
++    }
++    vTaskDelete(nullptr);
++}
++}  // namespace
++
++void Stop() {
++    std::lock_guard<std::mutex> guard(lock);
++    if (live) live->stopped = true;
++}
++
++void OnControl(const cJSON* msg, const std::string& session_id) {
++    const auto* sid = cJSON_GetObjectItemCaseSensitive(msg, "session_id");
++    const auto* state = cJSON_GetObjectItemCaseSensitive(msg, "state");
++    if (!cJSON_IsString(sid) || session_id.empty() || session_id != sid->valuestring ||
++        !cJSON_IsString(state)) return;
++    if (!strcmp(state->valuestring, "stop")) { Stop(); return; }
++    if (strcmp(state->valuestring, "start")) return;
++    const auto* key = cJSON_GetObjectItemCaseSensitive(msg, "ticket");
++    if (!cJSON_IsString(key) || strlen(key->valuestring) != 48 ||
++        strspn(key->valuestring, "0123456789abcdef") != 48) return;
++    std::lock_guard<std::mutex> guard(lock);
++    if (live) return;
++    try {
++        live = std::make_shared<Session>();
++        live->ticket = key->valuestring;
++        // Priority 2, below voice and all three priority-12 robot tasks.
++        if (xTaskCreate(Worker, "hover_view", 10240, nullptr, 2, nullptr) != pdPASS)
++            live.reset();
++    } catch (...) { live.reset(); }
++}
++}  // namespace hover_video
+--- /dev/null
++++ b/main/hover_video.h
+@@ -0,0 +1,9 @@
++// Modified for Hover live view on a paired LAN. Off until a fresh local request.
++#pragma once
++#include <cJSON.h>
++#include <string>
++
++namespace hover_video {
++void OnControl(const cJSON* message, const std::string& session_id);
++void Stop();
++}
+--- a/main/protocols/websocket_protocol.cc
++++ b/main/protocols/websocket_protocol.cc
+@@ -1,5 +1,6 @@
+ #include "websocket_protocol.h"
+ #include "board.h"
++#include "hover_video.h"
+ #include "system_info.h"
+ #include "application.h"
+ #include "settings.h"
+@@ -17,6 +18,7 @@
+ }
+ 
+ WebsocketProtocol::~WebsocketProtocol() {
++    hover_video::Stop();
+     vEventGroupDelete(event_group_handle_);
+ }
+ 
+@@ -77,6 +79,7 @@
+ 
+ void WebsocketProtocol::CloseAudioChannel(bool send_goodbye) {
+     (void)send_goodbye;  // Websocket doesn't need to send goodbye message
++    hover_video::Stop();
+     websocket_.reset();
+ }
+ 
+@@ -89,6 +92,7 @@
+         version_ = version;
+     }
+ 
++    session_id_.clear();
+     error_occurred_ = false;
+ 
+     auto network = Board::GetInstance().GetNetwork();
+@@ -152,6 +156,8 @@
+             if (cJSON_IsString(type)) {
+                 if (strcmp(type->valuestring, "hello") == 0) {
+                     ParseServerHello(root);
++                } else if (strcmp(type->valuestring, "hover_video") == 0) {
++                    hover_video::OnControl(root, session_id_);
+                 } else {
+                     if (on_incoming_json_ != nullptr) {
+                         on_incoming_json_(root);
+@@ -166,6 +172,7 @@
+     });
+ 
+     websocket_->OnDisconnected([this]() {
++        hover_video::Stop();
+         ESP_LOGI(TAG, "Websocket disconnected");
+         if (on_audio_channel_closed_ != nullptr) {
+             on_audio_channel_closed_();
+@@ -210,6 +217,7 @@
+         cJSON_AddBoolToObject(features, "aec", true);
+     }
+     cJSON_AddBoolToObject(features, "mcp", true);
++    cJSON_AddBoolToObject(features, "hover_video_v1", true);
+     cJSON_AddItemToObject(root, "features", features);
+     cJSON_AddStringToObject(root, "transport", "websocket");
+     cJSON* audio_params = cJSON_CreateObject();
+--- /dev/null
++++ b/main/view_codec.h
+@@ -0,0 +1,37 @@
++// AES-GCM envelopes for a single paired viewer. Nonces must come from the system RNG.
++#pragma once
++#include <mbedtls/gcm.h>
++#include <cstdint>
++#include <cstring>
++namespace hover_video {
++class Codec {
++    mbedtls_gcm_context gcm_;
++    uint8_t aad_[69]{};
++    bool initialized_ = false;
++public:
++    Codec(const uint8_t* key, const char* ticket, const uint8_t* challenge) {
++        mbedtls_gcm_init(&gcm_);
++        initialized_ = mbedtls_gcm_setkey(&gcm_, MBEDTLS_CIPHER_ID_AES, key, 256) == 0;
++        memcpy(aad_, ticket, 48);
++        memcpy(aad_ + 48, challenge, 16);
++    }
++    ~Codec() { mbedtls_gcm_free(&gcm_); }
++    Codec(const Codec&) = delete;
++    Codec& operator=(const Codec&) = delete;
++    bool Accept(uint32_t seq, const uint8_t* credit, size_t n) {
++        if (!initialized_ || n != 29) return false;
++        for (int i=0; i<4; ++i) aad_[64+i] = uint8_t(seq >> (24 - 8*i));
++        aad_[68] = 'C';
++        uint8_t command = 0;
++        return mbedtls_gcm_auth_decrypt(&gcm_, 1, credit, 12, aad_, sizeof(aad_),
++            credit+13, 16, credit+12, &command) == 0 && command == 'F';
++    }
++    bool Seal(const uint8_t* nonce, const uint8_t* bytes, size_t n, uint8_t* out) {
++        if (!initialized_ || !n || n > 65507) return false;
++        aad_[68] = 'V';
++        memcpy(out, nonce, 12);
++        return mbedtls_gcm_crypt_and_tag(&gcm_, MBEDTLS_GCM_ENCRYPT, n, nonce, 12,
++            aad_, sizeof(aad_), bytes, out+12, 16, out+12+n) == 0;
++    }
++};
++}
