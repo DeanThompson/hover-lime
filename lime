@@ -11,7 +11,7 @@ case "${1:-help}" in
     command -v uv >/dev/null || { echo "Install uv first (brew install uv)." >&2; exit 1; }
     profile="${2:-core}"
     case "$profile" in
-      core) extras=() ;;
+      core) extras=(--no-extra mac) ;;
       mac)
         [[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "Full MLX mode needs Apple Silicon." >&2; exit 1; }
         extras=(--extra mac) ;;
