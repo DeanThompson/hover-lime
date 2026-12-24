@@ -1,12 +1,14 @@
-# 青柠 · Hover Lime
+# 青柠 Hover Lime · RIG Hover 本地语音助手
 
-**给 RIG Hover 装一个会聊天、会点歌、能看图的本地语音助手。** 小车负责收音、播放和执行动作。Apple Silicon Mac 在局域网内做语音识别、对话、看图和语音合成。你可以先试听，再决定要不要接车。
+唤醒 RIG Hover，跟它说「放一首《铃儿响叮当》」，小车就会播放由乐谱合成的音乐。你也可以用中文和它聊天，或在开启相机权限后问它「桌上有什么？」
 
-A local-first voice companion for RIG Hover. Try the music demo without a robot, a model download or a Syfo account. The full inference stack runs on Apple Silicon. [English quick start](docs/english.md)
+小车上的 ESP32-S3 负责唤醒、收音和播放。语音识别（SenseVoice）、对话和看图问答（Qwen3.5-9B）、语音合成（Qwen3-TTS）都在同一局域网的 Apple Silicon Mac 上运行。下载好模型后，日常对话无需云端 API。
+
+**[English quick start](docs/english.md)** · Hover Lime is a local AI voice assistant for the RIG Hover robot. It runs Qwen locally with MLX on Apple Silicon for Mandarin conversation and visual questions. Try the music demo on your Mac without a robot, model weights or a Syfo account.
 
 | 我想做什么 | 从哪里开始 | 会接触实体车吗 |
 | --- | --- | --- |
-| 听一首《铃儿响叮当》 | 下方三条命令 | 不会 |
+| 听一首《铃儿响叮当》 | [在 Mac 上试听](#先听一首) | 不会 |
 | 在 Mac 上试完整对话链路 | [本机模型与排障](docs/setup.md) | 不会 |
 | 拿到一辆别人用过的车 | [交接检查清单](docs/handoff.md) | 先核对版本与配对 |
 | 接入自己的原厂车 | [硬件接入与恢复](firmware/README.md) | 需要在场操作 |
@@ -15,10 +17,12 @@ A local-first voice companion for RIG Hover. Try the music demo without a robot,
 
 ## 先听一首
 
-在 macOS 的终端里进入源码根目录。已安装 uv、libopus 和 FFmpeg 时跳过第一行。uv 会选择 Python 3.12。
+没有小车也能试。在装有 Homebrew 的 Mac 上打开终端，依次安装依赖、克隆仓库并运行演示。uv 会选择 Python 3.12。
 
 ```sh
 brew install uv opus ffmpeg
+git clone https://github.com/DeanThompson/hover-lime.git
+cd hover-lime
 ./lime setup
 ./lime demo
 afplay .local/songs/1.wav
